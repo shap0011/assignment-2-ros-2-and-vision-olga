@@ -51,12 +51,12 @@ class Move(Node):
         if msg.xindex > 0.55:
             # Index finger is on the right side of the image
             self.get_logger().info('right')
-            angle = -0.1
+            angle = -0.05
 
         elif msg.xindex < 0.45:
             # Index finger is on the left side of the image
             self.get_logger().info('left')
-            angle = 0.1
+            angle = 0.05
 
         else:
             # Index finger is near the centre: no rotation
@@ -66,7 +66,7 @@ class Move(Node):
         if msg.xindex > msg.xpinky:
             # Index fingertip is to the right of the pinky fingertip
             self.get_logger().info('come')
-            linear = 0.5
+            linear = 0.05
 
         else:
             # Otherwise, the turtle stays in place
