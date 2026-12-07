@@ -324,3 +324,219 @@ Turtlesim movement is relatively slow because the assignment uses small movement
 The original movement values were preserved to remain consistent with the assignment requirements.
 
 MediaPipe initialization was optimized so that the hand-tracking model is created once when the `Hands` node starts, rather than being recreated for every incoming webcam frame.
+
+
+---
+
+# CST8504 Assignment 3 — ROS 2 Hearing and Speaking
+
+## Project Overview
+
+This assignment extends the ROS 2 Vision project with speech recognition and text-to-speech capabilities.
+
+The system records audio from the Ubuntu laptop's microphone, uses OpenAI Whisper to transcribe speech, and plays a spoken response using Google Text-to-Speech (gTTS).
+
+An optional extension integrates a locally running Ollama model to generate AI responses to spoken questions.
+
+## ROS 2 Architecture
+
+### Required Speech Workflow
+
+```text
+Microphone
+    |
+    v
+recording_publisher
+    |
+    | /recording (std_msgs/String: WAV file path)
+    v
+words_publisher (Whisper)
+    |
+    | /words (std_msgs/String: recognized text)
+    v
+speak_client
+    |
+    | /speak (aisd_msgs/srv/Speak)
+    v
+speak (gTTS)
+    |
+    v
+Laptop Speakers
+```
+
+### Optional Ollama Workflow
+
+```text
+Microphone
+    |
+    v
+recording_publisher
+    |
+    v
+words_publisher (Whisper)
+    |
+    | /words
+    v
+ollama_client
+    |
+    v
+Ollama (qwen2.5:0.5b)
+    |
+    | /speak
+    v
+speak (gTTS)
+    |
+    v
+Laptop Speakers
+```
+
+The `ollama_client` is an additional node. The original `speak_client` remains available for demonstrating the required assignment functionality.
+
+## Components
+
+| Package | Node | Purpose |
+|---|---|---|
+| `aisd_hearing` | `recording_publisher` | Records audio and publishes the WAV file path |
+| `aisd_hearing` | `words_publisher` | Transcribes recordings using Whisper |
+| `aisd_hearing` | `speak_client` | Sends recognized words to the speaking service |
+| `aisd_hearing` | `ollama_client` | Generates AI responses using local Ollama (bonus) |
+| `aisd_speaking` | `speak` | Generates speech using gTTS and plays the audio |
+| `aisd_msgs` | `Speak.srv` | Defines the speaking service interface |
+
+The custom `Speak.srv` interface contains:
+
+```text
+string words
+---
+string response
+```
+
+## Environment and Dependencies
+
+Tested on Ubuntu 22.04 with ROS 2 Humble and Python 3.10.
+
+Required software includes:
+
+- ROS 2 Humble and colcon
+- Python virtual environment with system site packages
+- OpenAI Whisper
+- PyAudio
+- FFmpeg
+- ALSA utilities (`arecord` and `aplay`)
+- gTTS
+- Ollama and `qwen2.5:0.5b` for the optional bonus
+
+Python libraries can be installed in the existing virtual environment:
+
+```bash
+source ~/ros2_ws/.venv/bin/activate
+python -m pip install openai-whisper gTTS ollama
+```
+
+The laptop uses an ALSA-compatible microphone and speaker device at `plughw:1,0`. Audio recording uses `arecord` at 16,000 Hz, mono, 16-bit PCM because direct PyAudio recording produced incorrect playback speed on the test laptop.
+
+The recording publisher creates one five-second WAV recording and publishes its path. This avoids a continuous microphone-to-speaker feedback loop during demonstration.
+
+## Build
+
+From the ROS 2 workspace:
+
+```bash
+cd ~/ros2_ws
+source ~/ros2_ws/.venv/bin/activate
+source /opt/ros/humble/setup.bash
+colcon build --symlink-install --packages-up-to aisd_hearing aisd_speaking
+source ~/ros2_ws/install/setup.bash
+```
+
+## Running the Required Assignment
+
+Open four terminals on the Ubuntu laptop or connect through separate SSH sessions.
+
+**Terminal 1 — Speaking service**
+
+```bash
+source /opt/ros/humble/setup.bash
+source ~/ros2_ws/install/setup.bash
+~/ros2_ws/.venv/bin/python ~/ros2_ws/install/aisd_speaking/lib/aisd_speaking/speak
+```
+
+**Terminal 2 — Whisper speech recognition**
+
+```bash
+source /opt/ros/humble/setup.bash
+source ~/ros2_ws/install/setup.bash
+~/ros2_ws/.venv/bin/python ~/ros2_ws/install/aisd_hearing/lib/aisd_hearing/words_publisher
+```
+
+**Terminal 3 — Speaking client**
+
+```bash
+source /opt/ros/humble/setup.bash
+source ~/ros2_ws/install/setup.bash
+ros2 run aisd_hearing speak_client
+```
+
+**Terminal 4 — Recording publisher**
+
+```bash
+source /opt/ros/humble/setup.bash
+source ~/ros2_ws/install/setup.bash
+ros2 run aisd_hearing recording_publisher
+```
+
+Speak clearly during the five-second recording period. Whisper transcribes the recording, and the speaking service reads the recognized text aloud.
+
+Stop the nodes using Ctrl+C.
+
+## Running the Optional Ollama Bonus
+
+Install Ollama on the Ubuntu laptop and download the model:
+
+```bash
+ollama pull qwen2.5:0.5b
+```
+
+For the bonus, run the same speaking service, Whisper node, and recording publisher as above.
+
+Instead of starting `speak_client` in Terminal 3, run:
+
+```bash
+source ~/ros2_ws/.venv/bin/activate
+source /opt/ros/humble/setup.bash
+source ~/ros2_ws/install/setup.bash
+~/ros2_ws/.venv/bin/python ~/ros2_ws/install/aisd_hearing/lib/aisd_hearing/ollama_client
+```
+
+Ask a short question into the microphone, for example:
+
+> What is artificial intelligence?
+
+Whisper converts the question into text, the local Qwen model generates an answer, and the speaking service reads the answer aloud.
+
+Do not run `speak_client` and `ollama_client` simultaneously during the demonstration, or both nodes may respond to the same `/words` message.
+
+## Testing and Results
+
+The following functionality was successfully tested on the Ubuntu loaner laptop:
+
+- ROS 2 packages built successfully using colcon.
+- Microphone audio was captured and saved as 16 kHz mono WAV.
+- Whisper processed WAV file paths received on `/recording`.
+- Recognized text was published to `/words`.
+- The `speak_client` called the `/speak` service.
+- gTTS generated audio and ALSA played it through the laptop speakers.
+- The complete microphone-to-speaking workflow worked.
+- Ollama `qwen2.5:0.5b` generated a response locally.
+- The Ollama bonus workflow successfully answered a spoken question aloud.
+
+## Implementation Notes
+
+The original six audio utility functions from the supplied recording reference are retained in `recording_publisher.py`. The tested microphone recording path uses ALSA `arecord` because PyAudio captured audio at an incorrect effective speed on this laptop.
+
+The speaking service uses FFmpeg to convert generated MP3 audio to WAV and ALSA `aplay -D plughw:1,0` for reliable speaker output.
+
+The `words_publisher`, `speak`, and `ollama_client` nodes use the Python virtual environment because their required Python libraries are installed there.
+
+gTTS needs internet connectivity to generate speech. Ollama inference runs locally on the Ubuntu laptop.
+
