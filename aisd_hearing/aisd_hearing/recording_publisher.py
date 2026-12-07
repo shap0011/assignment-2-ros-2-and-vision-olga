@@ -29,28 +29,47 @@ class RecordingPublisher(Node):
     def listen(self):
         if self.listening:
             return
-        else:
-            self.listening = True
-        ##################################
-        # TODO (not required for Assignment 3) Change the audio_path to a parameter
-        ##################################
-        audio_path = get_package_share_directory('aisd_hearing')
-        audio_path =  audio_path + "/recordings"
-        device = 5
-        rate = 44100
-        while 1:
-            current_time = str(self.get_clock().now().nanoseconds)
-            audio_file = "{}/{}.wav".format(audio_path, current_time)
 
-            try:
-                record_to_file(audio_file, rate=rate, device=device)
-            except:
-                print("Error recording audio. Check your audio device index.")
-                sys.exit(1)
-        
+        self.listening = True
+
+        import subprocess
+
+        audio_path = get_package_share_directory('aisd_hearing')
+        audio_path = os.path.join(audio_path, 'recordings')
+        os.makedirs(audio_path, exist_ok=True)
+
+        current_time = str(self.get_clock().now().nanoseconds)
+        audio_file = os.path.join(audio_path, current_time + '.wav')
+
+        self.get_logger().info('Recording for 5 seconds. Speak now!')
+
+        try:
+            subprocess.run(
+                [
+                    'arecord',
+                    '-D', 'plughw:1,0',
+                    '-d', '5',
+                    '-f', 'S16_LE',
+                    '-r', '16000',
+                    '-c', '1',
+                    audio_file
+                ],
+                check=True
+            )
+
             msg = String()
             msg.data = audio_file
             self.publisher_.publish(msg)
+
+            self.get_logger().info(
+                'Recording published: ' + audio_file
+            )
+
+        except Exception as error:
+            self.get_logger().error(
+                'Recording failed: ' + str(error)
+            )
+
 
 def is_silent(snd_data):
     "Returns 'True' if below the 'silent' threshold"
