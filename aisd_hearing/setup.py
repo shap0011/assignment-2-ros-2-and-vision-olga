@@ -15,8 +15,8 @@ setup(
     zip_safe=True,
     maintainer='aisd',
     maintainer_email='shap0011@algonquinlive.com',
-    description='TODO: Package description',
-    license='Apache-2.0',
+    description='ROS 2 package for recording audio and converting speech to text using Whisper.',
+    license='None',
     extras_require={
         'test': [
             'pytest',
@@ -24,6 +24,9 @@ setup(
     },
     entry_points={
         'console_scripts': [
+            'recording_publisher = aisd_hearing.recording_publisher:main',
+            'words_publisher = aisd_hearing.words_publisher:main',
+            'speak_client = aisd_hearing.speak_client:main',
         ],
     },
 )

@@ -3,9 +3,12 @@
 <package format="3">
   <name>aisd_speaking</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
+  <description>ROS 2 text-to-speech service using gTTS.</description>
   <maintainer email="shap0011@algonquinlive.com">aisd</maintainer>
-  <license>TODO: License declaration</license>
+  <license>None</license>
+
+  <depend>rclpy</depend>
+  <depend>aisd_msgs</depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>
