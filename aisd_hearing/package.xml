@@ -7,7 +7,6 @@
   <maintainer email="shap0011@algonquinlive.com">aisd</maintainer>
   <license>None</license>
 
-  <buildtool_depend>ament_python</buildtool_depend>
   
   <depend>rclpy</depend>
   <depend>aisd_msgs</depend>
