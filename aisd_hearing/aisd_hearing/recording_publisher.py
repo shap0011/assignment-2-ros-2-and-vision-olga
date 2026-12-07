@@ -15,17 +15,24 @@ from rclpy.node import Node
 from std_msgs.msg import String
 
 
+# Audio settings used by the six reference recording functions below.
 THRESHOLD = 500
 CHUNK_SIZE = 1024
 FORMAT = pyaudio.paInt16
 
+# ROS 2 node that records microphone audio and publishes its file path.
 class RecordingPublisher(Node):
     def __init__(self):
         super().__init__('recording_publisher')
+        # Publish WAV file paths as String messages on /recording.
         self.publisher_ = self.create_publisher(String, 'recording', 10)
+        # Track whether a recording has already been started.
+        # This prevents repeated recordings and speaker feedback.
         self.listening = False
+        # Call listen() through a ROS 2 timer.
         self.create_timer(1,self.listen) # check once per second
 
+    # Record one five-second WAV file and publish its location.
     def listen(self):
         if self.listening:
             return
@@ -34,16 +41,20 @@ class RecordingPublisher(Node):
 
         import subprocess
 
+        # Find the package's installed share directory for recordings.
         audio_path = get_package_share_directory('aisd_hearing')
         audio_path = os.path.join(audio_path, 'recordings')
         os.makedirs(audio_path, exist_ok=True)
 
+        # Use the ROS 2 clock to create a unique recording filename.
         current_time = str(self.get_clock().now().nanoseconds)
         audio_file = os.path.join(audio_path, current_time + '.wav')
 
         self.get_logger().info('Recording for 5 seconds. Speak now!')
 
         try:
+            # Use ALSA arecord because PyAudio produced accelerated
+            # recordings on this laptop. Capture 16 kHz mono PCM audio.
             subprocess.run(
                 [
                     'arecord',
@@ -57,6 +68,8 @@ class RecordingPublisher(Node):
                 check=True
             )
 
+            # Publish the saved WAV path so words_publisher can
+            # load the file and transcribe it using Whisper.
             msg = String()
             msg.data = audio_file
             self.publisher_.publish(msg)
@@ -65,12 +78,16 @@ class RecordingPublisher(Node):
                 'Recording published: ' + audio_file
             )
 
+        # Log recording errors without terminating the ROS 2 node.
         except Exception as error:
             self.get_logger().error(
                 'Recording failed: ' + str(error)
             )
 
 
+# The following six audio functions are retained from the
+# professor's supplied recording reference implementation.
+# The working ALSA recording path above does not call them.
 def is_silent(snd_data):
     "Returns 'True' if below the 'silent' threshold"
     return max(abs(sample) for sample in snd_data) < THRESHOLD
